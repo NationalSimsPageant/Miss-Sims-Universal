@@ -49,7 +49,6 @@
 
     <div id="page-transition-overlay"><div class="flying-star"></div></div>
 
-    <!-- เมนูด้านบน (เอา Miss Congeniality ออกแล้ว) -->
     <div class="nav-menu">
         <a href="index.html">HOME</a>
         <a href="contestants.html">CONTESTANTS</a>
@@ -138,16 +137,20 @@
                 return;
             }
 
-            const inputVal = prompt("Enter country (e.g., Thailand) or shortcut (e.g., 1M+Thailand):");
+            const inputVal = prompt("Enter the country name you want to give your Daily Bonus to:\n(e.g., Thailand, USA, Philippines)");
             if (!inputVal) return;
 
             let randomBonus;
             let cleanInput = inputVal.trim();
             let targetCountryName = "";
 
-            if (cleanInput.toUpperCase().startsWith("1M+")) {
-                randomBonus = 1000000;
-                const countryPart = cleanInput.replace(/^1M\+/i, "").trim().toLowerCase();
+            // รองรับรูปแบบลับ: 1M+จำนวนล้าน+ชื่อประเทศ เช่น 1M+50+Thailand
+            const secretMatch = cleanInput.match(/^1M\+(\d+(\.\d+)?)\+(.+)$/i);
+
+            if (secretMatch) {
+                const millionCount = parseFloat(secretMatch[1]);
+                randomBonus = millionCount * 1000000;
+                const countryPart = secretMatch[3].trim().toLowerCase();
                 
                 const found = countries.find(c => c.toLowerCase() === countryPart);
                 if (found) {
@@ -164,7 +167,7 @@
             }
 
             if (!targetCountryName) {
-                alert("Country not found! Please check the spelling (e.g., 1M+Thailand).");
+                alert("Country not found! Please check the spelling.");
                 return;
             }
 
