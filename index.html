@@ -7,6 +7,39 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Prompt:wght@300;600&display=swap" rel="stylesheet">
     <style>
         body { background: #12161d; margin: 0; font-family: 'Montserrat', 'Prompt', sans-serif; }
+
+        /* แบนเนอร์นับถอยหลังด้านบน */
+        .countdown-banner {
+            background: linear-gradient(90deg, #1a1f29 0%, #2b2412 50%, #1a1f29 100%);
+            border-bottom: 1px solid #d4af37;
+            text-align: center;
+            padding: 12px 15px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .countdown-label {
+            font-size: 11px;
+            color: #b0bec5;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        .countdown-timer {
+            font-size: 18px;
+            font-weight: 700;
+            color: #d4af37;
+            letter-spacing: 2px;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .countdown-banner.closed {
+            background: #2b1414;
+            border-bottom-color: #e53935;
+        }
+        .countdown-banner.closed .countdown-timer {
+            color: #ff6b6b;
+        }
         
         .nav-menu { text-align: center; padding: 20px; background: #1a1f29; }
         .nav-menu a { color: #d4af37; text-decoration: none; margin: 0 15px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; }
@@ -35,9 +68,12 @@
         
         .vote-btn { width: 100%; padding: 14px; cursor: pointer; border: 1px solid #ffdeeb; background: #fff; border-radius: 15px; font-weight: 700; font-size: 12px; display: flex; align-items: center; color: #5d4a4a; transition: 0.3s; font-family: 'Montserrat'; }
         .vote-btn:hover { border-color: #ffb7c5; background: #fffafb; transform: translateY(-2px); color: #ff8fa3; }
+        .vote-btn:disabled { border-color: #555; background: #222733; color: #777; cursor: not-allowed; transform: none; }
+        .vote-btn:disabled img { opacity: 0.4; }
         
         .bonus-banner { background: linear-gradient(135deg, #1a1f29, #2c3445); border: 2px solid #d4af37; padding: 20px; border-radius: 15px; text-align: center; margin-bottom: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
         .bonus-btn { background: #d4af37; color: #12161d; border: none; padding: 12px 25px; font-weight: 700; border-radius: 25px; cursor: pointer; font-size: 13px; letter-spacing: 1px; transition: 0.3s; font-family: 'Montserrat'; }
+        .bonus-btn:disabled { background: #444; color: #888; cursor: not-allowed; }
         
         #page-transition-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #12161d; display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
         #page-transition-overlay.active { opacity: 1; pointer-events: auto; }
@@ -48,6 +84,12 @@
 <body>
 
     <div id="page-transition-overlay"><div class="flying-star"></div></div>
+
+    <!-- แบนเนอร์นับถอยหลังเวลาปิดโหวต -->
+    <div class="countdown-banner" id="countdown-banner">
+        <div class="countdown-label" id="countdown-label">VOTING CLOSES IN</div>
+        <div class="countdown-timer" id="countdown-timer">--D : --H : --M : --S</div>
+    </div>
 
     <div class="nav-menu">
         <a href="index.html">HOME</a>
@@ -98,6 +140,54 @@
         if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
         const db = firebase.database();
 
+        // ====== ตั้งค่าวันและเวลาปิดโหวต: 23 ธันวาคม 2026 เวลา 00:00 น. (เวลาไทย +07:00) ======
+        const VOTING_DEADLINE = new Date("2026-12-23T00:00:00+07:00").getTime();
+        let isVotingClosed = false;
+
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = VOTING_DEADLINE - now;
+
+            const banner = document.getElementById('countdown-banner');
+            const labelEl = document.getElementById('countdown-label');
+            const timerEl = document.getElementById('countdown-timer');
+
+            if (distance <= 0) {
+                isVotingClosed = true;
+                banner.classList.add('closed');
+                labelEl.textContent = "THANK YOU FOR PARTICIPATING";
+                timerEl.textContent = "VOTING CLOSED";
+                disableAllVoting();
+                return;
+            }
+
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            const pad = (n) => String(n).padStart(2, '0');
+            timerEl.textContent = `${pad(days)}D : ${pad(hours)}H : ${pad(minutes)}M : ${pad(seconds)}S`;
+        }
+
+        function disableAllVoting() {
+            // ปิดปุ่ม Daily Bonus
+            const bonusBtn = document.getElementById('claim-bonus-btn');
+            const bonusText = document.getElementById('bonus-status-text');
+            if (bonusBtn) {
+                bonusBtn.disabled = true;
+                bonusBtn.innerText = "VOTING CLOSED";
+            }
+            if (bonusText) {
+                bonusText.innerText = "Voting has officially closed. Thank you for your support!";
+            }
+
+            // ปิดปุ่มโหวตทุกประเทศ
+            document.querySelectorAll('.vote-btn').forEach(btn => {
+                btn.disabled = true;
+            });
+        }
+
         const countryColors = {
             "Albania":"#ffb3ba","Angola":"#bae1ff","Argentina":"#ffdfba","Aruba":"#bae1ff","Australia":"#baffc9","Bahamas":"#ffffba","Belgium":"#ffffba","Brazil":"#baffc9","Canada":"#ffb3ba","Chile":"#ffb3ba","China":"#ffb3ba","Colombia":"#ffffba","Costa Rica":"#bae1ff","Croatia":"#ffb3ba","Curaçao":"#bae1ff","Denmark":"#ffb3ba","Dominican Republic":"#bae1ff","Ecuador":"#ffffba","El Salvador":"#bae1ff","Finland":"#bae1ff","France":"#bae1ff","Germany":"#ffffba","Ghana":"#ffffba","Great Britain":"#ffb3ba","Guatemala":"#bae1ff","Iceland":"#bae1ff","India":"#ffdfba","Indonesia":"#ffb3ba","Italy":"#baffc9","Jamaica":"#ffffba","Japan":"#ffb3ba","Kenya":"#baffc9","Korea":"#fff","Laos":"#ffb3ba","Malaysia":"#ffb3ba","Mexico":"#baffc9","Mongolia":"#ffffba","Myanmar":"#ffffba","Namibia":"#baffc9","Nepal":"#ffb3ba","Netherlands":"#ffdfba","New Zealand":"#bae1ff","Nicaragua":"#bae1ff","Nigeria":"#baffc9","Norway":"#ffb3ba","Panama":"#ffb3ba","Paraguay":"#ffb3ba","Peru":"#ffb3ba","Philippines":"#bae1ff","Poland":"#ffb3ba","Portugal":"#baffc9","Puerto Rico":"#ffb3ba","Singapore":"#ffffba","South Africa":"#baffc9","Spain":"#bae1ff","Thailand":"#bae1ff","Ukraine":"#ffb3ba","USA":"#bae1ff","Venezuela":"#ffffba","Vietnam":"#ffb3ba"
         };
@@ -116,6 +206,10 @@
         }
 
         function checkDailyBonus() {
+            if (isVotingClosed || new Date().getTime() >= VOTING_DEADLINE) {
+                disableAllVoting();
+                return;
+            }
             const lastClaim = localStorage.getItem('last_bonus_date');
             const today = new Date().toDateString();
             const btn = document.getElementById('claim-bonus-btn');
@@ -129,6 +223,12 @@
         }
 
         function claimDailyBonus() {
+            if (isVotingClosed || new Date().getTime() >= VOTING_DEADLINE) {
+                alert("Sorry, voting has officially closed!");
+                disableAllVoting();
+                return;
+            }
+
             const lastClaim = localStorage.getItem('last_bonus_date');
             const today = new Date().toDateString();
 
@@ -225,11 +325,21 @@
                         <img src="https://flagcdn.com/w40/${code}.png" style="width:24px; margin-right:12px; border-radius:3px;"> 
                         <span>${name.toUpperCase()}</span>
                     `;
-                    b.onclick = () => { 
-                        db.ref('26Votes/' + name.replace(/ /g, "_")).transaction(c => (c || 0) + 1).then(() => {
-                            document.getElementById('sakura-forest').scrollIntoView({ behavior: 'smooth' });
-                        });
-                    };
+                    if (isVotingClosed || new Date().getTime() >= VOTING_DEADLINE) {
+                        b.disabled = true;
+                        b.title = "Voting has closed";
+                    } else {
+                        b.onclick = () => {
+                            if (isVotingClosed || new Date().getTime() >= VOTING_DEADLINE) {
+                                alert("Sorry, voting has officially closed!");
+                                disableAllVoting();
+                                return;
+                            }
+                            db.ref('26Votes/' + name.replace(/ /g, "_")).transaction(c => (c || 0) + 1).then(() => {
+                                document.getElementById('sakura-forest').scrollIntoView({ behavior: 'smooth' });
+                            });
+                        };
+                    }
                     grid.appendChild(b);
                 }
             });
@@ -237,6 +347,9 @@
 
         document.getElementById('country-search').addEventListener('input', (e) => renderButtons(e.target.value));
 
+        // เริ่มทำงานตัวนับถอยหลังทันทีและอัปเดตทุก 1 วินาที
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
         checkDailyBonus();
     </script>
 </body>
