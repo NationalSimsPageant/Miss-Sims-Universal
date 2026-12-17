@@ -7,6 +7,40 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Prompt:wght@300;600&display=swap" rel="stylesheet">
     <style>
         body { background: #12161d; margin: 0; font-family: 'Montserrat', 'Prompt', sans-serif; color: white; }
+
+        /* แบนเนอร์นับถอยหลังด้านบน */
+        .countdown-banner {
+            background: linear-gradient(90deg, #1a1f29 0%, #2b2412 50%, #1a1f29 100%);
+            border-bottom: 1px solid #d4af37;
+            text-align: center;
+            padding: 12px 15px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .countdown-label {
+            font-size: 11px;
+            color: #b0bec5;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        .countdown-timer {
+            font-size: 18px;
+            font-weight: 700;
+            color: #d4af37;
+            letter-spacing: 2px;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .countdown-banner.closed {
+            background: #2b1414;
+            border-bottom-color: #e53935;
+        }
+        .countdown-banner.closed .countdown-timer {
+            color: #ff6b6b;
+        }
+
         .nav-menu { text-align: center; padding: 20px; background: #1a1f29; }
         .nav-menu a { color: #d4af37; text-decoration: none; margin: 0 15px; font-weight: 700; letter-spacing: 1px; font-family: 'Montserrat', sans-serif; }
         
@@ -49,6 +83,10 @@
         }
         .contestant-img:hover {
             opacity: 0.85;
+        }
+        .contestant-img.disabled-img {
+            cursor: not-allowed;
+            opacity: 0.7;
         }
         .contestant-country {
             font-size: 13px;
@@ -93,6 +131,12 @@
 </head>
 <body>
 
+    <!-- แบนเนอร์นับถอยหลังเวลาปิดโหวต -->
+    <div class="countdown-banner" id="countdown-banner">
+        <div class="countdown-label" id="countdown-label">VOTING CLOSES IN</div>
+        <div class="countdown-timer" id="countdown-timer">--D : --H : --M : --S</div>
+    </div>
+
     <!-- เมนูด้านบนครบ 3 หน้า -->
     <div class="nav-menu">
         <a href="index.html">HOME</a>
@@ -123,6 +167,48 @@
 
         if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
         const db = firebase.database();
+
+        // ====== ตั้งค่าวันและเวลาปิดโหวต: 23 ธันวาคม 2026 เวลา 00:00 น. (เวลาไทย +07:00) ======
+        const VOTING_DEADLINE = new Date("2026-12-23T00:00:00+07:00").getTime();
+        let isVotingClosed = false;
+
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = VOTING_DEADLINE - now;
+
+            const banner = document.getElementById('countdown-banner');
+            const labelEl = document.getElementById('countdown-label');
+            const timerEl = document.getElementById('countdown-timer');
+
+            if (distance <= 0) {
+                isVotingClosed = true;
+                banner.classList.add('closed');
+                labelEl.textContent = "THANK YOU FOR PARTICIPATING";
+                timerEl.textContent = "VOTING CLOSED";
+                disableAllVoting();
+                return;
+            }
+
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            const pad = (n) => String(n).padStart(2, '0');
+            timerEl.textContent = `${pad(days)}D : ${pad(hours)}H : ${pad(minutes)}M : ${pad(seconds)}S`;
+        }
+
+        function disableAllVoting() {
+            document.querySelectorAll('.vote-card-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.textContent = 'VOTING CLOSED';
+            });
+            document.querySelectorAll('.contestant-img').forEach(img => {
+                img.classList.add('disabled-img');
+                img.title = 'Voting has closed';
+                img.onclick = null;
+            });
+        }
 
         // รายชื่อประเทศ (นำ Türkiye ออกเรียบร้อย)
         const countryKeys = {
@@ -205,8 +291,13 @@
             "Vietnam": { name: "LÊ PHƯƠNG LINH", file: "Vietnam" }
         };
 
-        // ฟังก์ชันสั่งบันทึกคะแนนโหวตลง Firebase พร้อมแจ้งเตือน
+        // ฟังก์ชันสั่งบันทึกคะแนนโหวตลง Firebase พร้อมเช็กว่าปิดโหวตหรือยัง
         function voteForCountry(countryName) {
+            if (isVotingClosed || new Date().getTime() >= VOTING_DEADLINE) {
+                alert("Sorry, voting has officially closed!");
+                disableAllVoting();
+                return;
+            }
             db.ref('26Votes/' + countryName.replace(/ /g, "_")).transaction(c => (c || 0) + 1).then(() => {
                 alert(`VOTE SUCCESS! +1 vote for ${countryName.toUpperCase()}!`);
             });
@@ -248,6 +339,10 @@
 
             grid.appendChild(card);
         });
+
+        // เริ่มทำงานตัวนับถอยหลังทันทีและอัปเดตทุก 1 วินาที
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
     </script>
 </body>
 </html>
